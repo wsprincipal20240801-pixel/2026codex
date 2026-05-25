@@ -1,0 +1,542 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI Agent 輸出格式之爭：HTML 會取代 Markdown 嗎？</title>
+  <style>
+    :root {
+      --ink: #17202a;
+      --muted: #526171;
+      --paper: #fbfaf7;
+      --panel: #ffffff;
+      --line: #d7dde4;
+      --blue: #1664c0;
+      --green: #23856d;
+      --amber: #c47a11;
+      --red: #be3d3a;
+      --violet: #6953c2;
+      --shadow: 0 18px 48px rgba(30, 42, 56, .14);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      color: var(--ink);
+      background:
+        linear-gradient(90deg, rgba(22, 100, 192, .06) 1px, transparent 1px),
+        linear-gradient(180deg, rgba(35, 133, 109, .05) 1px, transparent 1px),
+        var(--paper);
+      background-size: 44px 44px;
+      font-family: "Microsoft JhengHei", "Noto Sans TC", system-ui, sans-serif;
+      overflow: hidden;
+    }
+
+    a { color: inherit; }
+
+    .deck {
+      width: 100vw;
+      height: 100vh;
+      position: relative;
+    }
+
+    .slide {
+      position: absolute;
+      inset: 0;
+      display: none;
+      padding: clamp(24px, 4vw, 56px);
+    }
+
+    .slide.active {
+      display: grid;
+      place-items: center;
+    }
+
+    .frame {
+      width: min(1180px, 100%);
+      min-height: min(680px, calc(100vh - 110px));
+      max-height: calc(100vh - 96px);
+      background: rgba(255, 255, 255, .94);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      box-shadow: var(--shadow);
+      padding: clamp(24px, 4vw, 52px);
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+      overflow: auto;
+    }
+
+    .eyebrow {
+      color: var(--blue);
+      font-weight: 800;
+      font-size: 15px;
+      letter-spacing: 0;
+    }
+
+    h1, h2, h3, p { margin: 0; }
+
+    h1 {
+      max-width: 940px;
+      font-size: clamp(40px, 6vw, 72px);
+      line-height: 1.08;
+      letter-spacing: 0;
+    }
+
+    h2 {
+      font-size: clamp(30px, 4vw, 50px);
+      line-height: 1.15;
+      letter-spacing: 0;
+    }
+
+    h3 {
+      font-size: 22px;
+      line-height: 1.25;
+      letter-spacing: 0;
+    }
+
+    p, li {
+      font-size: clamp(18px, 2vw, 24px);
+      line-height: 1.55;
+    }
+
+    ul {
+      margin: 0;
+      padding-left: 1.2em;
+    }
+
+    .lead {
+      max-width: 920px;
+      color: var(--muted);
+      font-size: clamp(22px, 2.4vw, 30px);
+    }
+
+    .layout-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 22px;
+      align-items: stretch;
+    }
+
+    .layout-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 18px;
+    }
+
+    .card {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 22px;
+      background: var(--panel);
+    }
+
+    .card p, .card li {
+      font-size: 18px;
+      color: var(--muted);
+    }
+
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      width: fit-content;
+      min-height: 32px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #eef4fb;
+      color: var(--blue);
+      font-weight: 800;
+      font-size: 14px;
+    }
+
+    .timeline {
+      display: grid;
+      gap: 16px;
+    }
+
+    .event {
+      display: grid;
+      grid-template-columns: 150px 1fr;
+      gap: 18px;
+      align-items: start;
+      border-left: 5px solid var(--blue);
+      padding: 16px 18px;
+      background: #f7fafd;
+      border-radius: 0 8px 8px 0;
+    }
+
+    .date {
+      font-weight: 900;
+      color: var(--blue);
+      font-size: 20px;
+    }
+
+    .event p {
+      font-size: 19px;
+    }
+
+    .matrix {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+
+    .matrix .card:nth-child(1) { border-top: 6px solid var(--green); }
+    .matrix .card:nth-child(2) { border-top: 6px solid var(--amber); }
+
+    .big-number {
+      font-size: 60px;
+      font-weight: 900;
+      color: var(--blue);
+      line-height: 1;
+    }
+
+    .quote {
+      border-left: 6px solid var(--violet);
+      padding-left: 22px;
+      max-width: 920px;
+    }
+
+    .quote p {
+      font-size: clamp(25px, 3vw, 38px);
+      line-height: 1.35;
+      color: var(--ink);
+      font-weight: 850;
+    }
+
+    .format-map {
+      width: 100%;
+      min-height: 280px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #ffffff;
+    }
+
+    .source-list {
+      display: grid;
+      gap: 12px;
+    }
+
+    .source-list a {
+      display: block;
+      padding: 14px 16px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      text-decoration: none;
+      background: #fff;
+      color: var(--blue);
+      font-size: 18px;
+      overflow-wrap: anywhere;
+    }
+
+    .controls {
+      position: fixed;
+      left: 50%;
+      bottom: 18px;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 12px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: rgba(255,255,255,.92);
+      box-shadow: 0 8px 24px rgba(20, 30, 40, .12);
+      z-index: 20;
+    }
+
+    button {
+      width: 42px;
+      height: 38px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #fff;
+      color: var(--ink);
+      font-size: 22px;
+      font-weight: 900;
+      cursor: pointer;
+    }
+
+    button:hover { border-color: var(--blue); color: var(--blue); }
+
+    .count {
+      min-width: 72px;
+      text-align: center;
+      color: var(--muted);
+      font-weight: 800;
+    }
+
+    .progress {
+      position: fixed;
+      left: 0;
+      bottom: 0;
+      height: 5px;
+      width: 100%;
+      background: rgba(23, 32, 42, .1);
+      z-index: 30;
+    }
+
+    .bar {
+      height: 100%;
+      width: 0;
+      background: linear-gradient(90deg, var(--blue), var(--green));
+      transition: width .18s ease;
+    }
+
+    @media (max-width: 780px) {
+      body { overflow: auto; }
+      .deck { height: auto; min-height: 100vh; }
+      .slide {
+        position: relative;
+        display: none;
+        min-height: 100vh;
+        padding: 18px 14px 86px;
+      }
+      .slide.active { display: grid; }
+      .frame {
+        min-height: auto;
+        max-height: none;
+        padding: 24px;
+      }
+      .layout-2, .layout-3, .matrix {
+        grid-template-columns: 1fr;
+      }
+      .event {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media print {
+      body { overflow: visible; background: #fff; }
+      .deck { height: auto; }
+      .slide {
+        position: relative;
+        display: block !important;
+        page-break-after: always;
+        height: 100vh;
+      }
+      .controls, .progress { display: none; }
+      .frame { box-shadow: none; }
+    }
+  </style>
+</head>
+<body>
+  <main class="deck" aria-live="polite">
+    <section class="slide active">
+      <div class="frame">
+        <div class="eyebrow">AI Agent 輸出格式觀察｜2026-05</div>
+        <h1>HTML 會取代 Markdown 嗎？</h1>
+        <p class="lead">從 Claude Code 工程師 Thariq Shihipar 的提案，看 AI 產出文件從文字牆走向互動 artifact 的趨勢。</p>
+        <div class="layout-3">
+          <div class="card"><span class="tag">事件</span><h3>2026 年 5 月</h3><p>工程師社群開始集中討論 AI agent 是否應預設輸出 HTML。</p></div>
+          <div class="card"><span class="tag">主角</span><h3>Claude Code 團隊</h3><p>Thariq Shihipar 以 20 個 HTML 範例展示工作流。</p></div>
+          <div class="card"><span class="tag">結論</span><h3>不是全面替代</h3><p>HTML 與 Markdown 正在依用途分流。</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="slide">
+      <div class="frame">
+        <div class="eyebrow">01｜發生了什麼</div>
+        <h2>一位 Claude Code 工程師把格式問題推上檯面</h2>
+        <div class="timeline">
+          <div class="event"><div class="date">2026-05-08</div><p>Thariq Shihipar 發表「The Unreasonable Effectiveness of HTML」相關內容，主張 AI agent 輸出可改用 HTML。</p></div>
+          <div class="event"><div class="date">同日</div><p>Simon Willison 回應，表示重新考慮自己從 GPT-4 時代延續下來的 Markdown 預設習慣。</p></div>
+          <div class="event"><div class="date">之後兩週</div><p>Hacker News、Reddit、技術部落格展開討論，焦點落在閱讀性、互動性、版本控制與安全性。</p></div>
+          <div class="event"><div class="date">2026-05-18</div><p>ChatPRD / How I AI 訪談進一步整理 Thariq 的 HTML planning、micro-app、living design system 工作流。</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="slide">
+      <div class="frame">
+        <div class="eyebrow">02｜核心主張</div>
+        <div class="quote"><p>當 AI 產出變得很長、很複雜，問題不只是模型會不會寫，而是人還會不會讀。</p></div>
+        <div class="layout-2">
+          <div class="card">
+            <h3>Markdown 的強項</h3>
+            <ul>
+              <li>純文字、好 diff、好版本控制</li>
+              <li>適合筆記、README、長期知識庫</li>
+              <li>人可以直接打開、修改、審閱</li>
+            </ul>
+          </div>
+          <div class="card">
+            <h3>HTML 的切入點</h3>
+            <ul>
+              <li>版面、顏色、導覽、表格與視覺層次</li>
+              <li>SVG、互動元件、滑桿、tabs、微型工具</li>
+              <li>適合展示、討論、規格審查與一次性報告</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="slide">
+      <div class="frame">
+        <div class="eyebrow">03｜20 個 HTML 範例</div>
+        <h2>Thariq 的範例集把「文件」變成可操作頁面</h2>
+        <svg class="format-map" viewBox="0 0 900 300" role="img" aria-label="HTML artifact use cases">
+          <rect x="20" y="24" width="180" height="74" rx="8" fill="#eef4fb" stroke="#9dbde4"/>
+          <text x="110" y="56" text-anchor="middle" font-size="18" font-weight="700" fill="#1664c0">Planning</text>
+          <text x="110" y="82" text-anchor="middle" font-size="14" fill="#526171">探索、實作計畫</text>
+          <rect x="250" y="24" width="180" height="74" rx="8" fill="#edf8f4" stroke="#9fd4c5"/>
+          <text x="340" y="56" text-anchor="middle" font-size="18" font-weight="700" fill="#23856d">Code Review</text>
+          <text x="340" y="82" text-anchor="middle" font-size="14" fill="#526171">註解 diff、模組圖</text>
+          <rect x="480" y="24" width="180" height="74" rx="8" fill="#fff6e8" stroke="#e6bd7c"/>
+          <text x="570" y="56" text-anchor="middle" font-size="18" font-weight="700" fill="#c47a11">Design</text>
+          <text x="570" y="82" text-anchor="middle" font-size="14" fill="#526171">色票、元件狀態</text>
+          <rect x="700" y="24" width="180" height="74" rx="8" fill="#f3f0ff" stroke="#b8abe8"/>
+          <text x="790" y="56" text-anchor="middle" font-size="18" font-weight="700" fill="#6953c2">Prototype</text>
+          <text x="790" y="82" text-anchor="middle" font-size="14" fill="#526171">動畫、點擊流程</text>
+          <path d="M110 106 C110 160 450 120 450 166" fill="none" stroke="#1664c0" stroke-width="3"/>
+          <path d="M340 106 C340 150 450 130 450 166" fill="none" stroke="#23856d" stroke-width="3"/>
+          <path d="M570 106 C570 150 450 130 450 166" fill="none" stroke="#c47a11" stroke-width="3"/>
+          <path d="M790 106 C790 160 450 120 450 166" fill="none" stroke="#6953c2" stroke-width="3"/>
+          <circle cx="450" cy="178" r="54" fill="#17202a"/>
+          <text x="450" y="172" text-anchor="middle" font-size="18" font-weight="800" fill="#fff">HTML</text>
+          <text x="450" y="197" text-anchor="middle" font-size="14" fill="#d7dde4">artifact</text>
+          <rect x="140" y="230" width="180" height="46" rx="8" fill="#fff" stroke="#d7dde4"/>
+          <text x="230" y="258" text-anchor="middle" font-size="16" fill="#17202a">Reports</text>
+          <rect x="360" y="230" width="180" height="46" rx="8" fill="#fff" stroke="#d7dde4"/>
+          <text x="450" y="258" text-anchor="middle" font-size="16" fill="#17202a">Decks</text>
+          <rect x="580" y="230" width="180" height="46" rx="8" fill="#fff" stroke="#d7dde4"/>
+          <text x="670" y="258" text-anchor="middle" font-size="16" fill="#17202a">Custom Editors</text>
+        </svg>
+        <p class="lead">這些頁面包含 PR review、架構圖、設計系統、互動原型、研究解釋、週報、事件時間線與可匯出的自訂編輯器。</p>
+      </div>
+    </section>
+
+    <section class="slide">
+      <div class="frame">
+        <div class="eyebrow">04｜為什麼支持者買單</div>
+        <h2>HTML 解決的是「人類參與度」問題</h2>
+        <div class="layout-3">
+          <div class="card"><div class="big-number">1</div><h3>可讀</h3><p>長規格可用分區、卡片、導覽、表格與圖像降低閱讀阻力。</p></div>
+          <div class="card"><div class="big-number">2</div><h3>可互動</h3><p>滑桿、tabs、可編輯表單、copy/export 按鈕讓使用者直接回饋。</p></div>
+          <div class="card"><div class="big-number">3</div><h3>可展示</h3><p>單檔 HTML 可在瀏覽器開啟，適合會議、demo、review 與分享。</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="slide">
+      <div class="frame">
+        <div class="eyebrow">05｜反對聲音</div>
+        <h2>HTML 不是免費升級，也不是所有文件的答案</h2>
+        <div class="layout-2">
+          <div class="card">
+            <h3>工程代價</h3>
+            <ul>
+              <li>HTML 通常更耗 token，生成也可能更慢。</li>
+              <li>Git diff 比 Markdown 難讀，review 成本上升。</li>
+              <li>若允許 JavaScript，安全清理與 CSP 變得重要。</li>
+            </ul>
+          </div>
+          <div class="card">
+            <h3>協作代價</h3>
+            <ul>
+              <li>人類手動共編 HTML 的門檻較高。</li>
+              <li>知識庫、筆記、長期引用仍需要穩定純文字。</li>
+              <li>容易把原本應該結構化的資料混進展示層。</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="slide">
+      <div class="frame">
+        <div class="eyebrow">06｜格式分流</div>
+        <h2>比較務實的結論：依用途選格式</h2>
+        <div class="matrix">
+          <div class="card">
+            <span class="tag">Markdown 優先</span>
+            <h3>長期保存與版本控制</h3>
+            <ul>
+              <li>README、筆記、知識庫</li>
+              <li>規格原始稿、會被多人改的文件</li>
+              <li>需要乾淨 diff、引用、搜尋、backlink 的內容</li>
+            </ul>
+          </div>
+          <div class="card">
+            <span class="tag">HTML 優先</span>
+            <h3>閱讀、展示與互動</h3>
+            <ul>
+              <li>AI 產出的計畫、報告、review 解釋</li>
+              <li>設計系統、原型、流程圖、互動教具</li>
+              <li>一次性決策頁、可匯出的微型編輯器</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="slide">
+      <div class="frame">
+        <div class="eyebrow">07｜對教學與行政的啟發</div>
+        <h2>對老師與行政工作者，HTML 簡報/頁面尤其適合三種情境</h2>
+        <div class="layout-3">
+          <div class="card"><h3>研習材料</h3><p>把工具比較、流程、範例、操作步驟整理成可投影、可分享的互動頁。</p></div>
+          <div class="card"><h3>成果報告</h3><p>用時間線、圖表、照片區與待辦清單，讓成果不只是一份文字稿。</p></div>
+          <div class="card"><h3>決策討論</h3><p>將方案比較、風險、成本與下一步放在同一頁，方便會議中快速收斂。</p></div>
+        </div>
+        <p class="lead">但正式留存、可追蹤修改的版本，仍建議保留 Markdown 或結構化來源。</p>
+      </div>
+    </section>
+
+    <section class="slide">
+      <div class="frame">
+        <div class="eyebrow">08｜來源</div>
+        <h2>本簡報依據的公開資料</h2>
+        <div class="source-list">
+          <a href="https://thariqs.github.io/html-effectiveness/">Thariq Shihipar｜The unreasonable effectiveness of HTML examples</a>
+          <a href="https://simonwillison.net/2026/May/8/unreasonable-effectiveness-of-html/">Simon Willison｜Using Claude Code: The Unreasonable Effectiveness of HTML</a>
+          <a href="https://www.chatprd.ai/how-i-ai/claude-code-anthropic-thariq-shihipar-on-replacing-markdown-with-html">ChatPRD｜Thariq Shihipar on Replacing Markdown with HTML</a>
+          <a href="https://news.ycombinator.com/item?id=48071940">Hacker News｜Using Claude Code: The unreasonable effectiveness of HTML</a>
+          <a href="https://dustin.boston/blog/using-html-instead-of-markdown-with-ai">Dustin Boston｜Using HTML instead of Markdown with AI</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <nav class="controls" aria-label="簡報控制">
+    <button id="prev" type="button" aria-label="上一頁">‹</button>
+    <div class="count"><span id="current">1</span>/<span id="total">8</span></div>
+    <button id="next" type="button" aria-label="下一頁">›</button>
+  </nav>
+  <div class="progress" aria-hidden="true"><div class="bar" id="bar"></div></div>
+
+  <script>
+    const slides = Array.from(document.querySelectorAll(".slide"));
+    const current = document.getElementById("current");
+    const total = document.getElementById("total");
+    const bar = document.getElementById("bar");
+    let index = 0;
+
+    total.textContent = slides.length;
+
+    function show(nextIndex) {
+      index = Math.max(0, Math.min(slides.length - 1, nextIndex));
+      slides.forEach((slide, i) => slide.classList.toggle("active", i === index));
+      current.textContent = index + 1;
+      bar.style.width = `${((index + 1) / slides.length) * 100}%`;
+      history.replaceState(null, "", `#${index + 1}`);
+    }
+
+    document.getElementById("prev").addEventListener("click", () => show(index - 1));
+    document.getElementById("next").addEventListener("click", () => show(index + 1));
+
+    window.addEventListener("keydown", (event) => {
+      if (event.key === "ArrowRight" || event.key === "PageDown" || event.key === " ") show(index + 1);
+      if (event.key === "ArrowLeft" || event.key === "PageUp") show(index - 1);
+      if (event.key === "Home") show(0);
+      if (event.key === "End") show(slides.length - 1);
+    });
+
+    const fromHash = Number.parseInt(location.hash.replace("#", ""), 10);
+    show(Number.isFinite(fromHash) ? fromHash - 1 : 0);
+  </script>
+</body>
+</html>
